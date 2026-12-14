@@ -29,5 +29,10 @@ android {
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.0'
-    implementation 'androidx.activity:activity:1.9.2'
+
+    // kotlin-stdlib-jdk7/jdk8 1.6.x 가 kotlin-stdlib 1.8.x 와 클래스가 겹치는 문제 방지
+    constraints {
+        implementation 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'
+        implementation 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
+    }
 }
