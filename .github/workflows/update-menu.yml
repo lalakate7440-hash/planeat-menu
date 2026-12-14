@@ -1,0 +1,41 @@
+name: Update weekly menu
+
+on:
+  schedule:
+    - cron: '30 22 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-menu
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch menus into docs/data.json
+        run: python3 scripts/update_menu.py --days 14
+
+      - name: Commit and push if data.json changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- docs/data.json; then
+            echo "식단 변경 없음 - 커밋하지 않습니다."
+            exit 0
+          fi
+          STAMP=$(TZ=Asia/Seoul date +%Y-%m-%d)
+          git add docs/data.json
+          git commit -m "chore(menu): 주간 식단 업데이트 ${STAMP}"
+          git push
