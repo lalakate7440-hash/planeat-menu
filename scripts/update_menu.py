@@ -51,7 +51,7 @@ def log(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
 
 
-def fetch_menu(stor_cd: str, sale_dt: str, retries: int = 3) -> list[dict]:
+def fetch_menu(stor_cd: str, sale_dt: str, retries: int = 3) -> list[dict] | None:
     query = urllib.parse.urlencode(
         {
             "busiCd": BUSI_CD,
@@ -68,12 +68,14 @@ def fetch_menu(stor_cd: str, sale_dt: str, retries: int = 3) -> list[dict]:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=30) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
+            if "ds" not in payload:
+                raise ValueError("응답에 ds 배열이 없습니다")
             return payload.get("ds") or []
         except Exception as exc:  # noqa: BLE001 - 네트워크 오류는 재시도
             last_err = exc
             time.sleep(1.5 * (attempt + 1))
     log(f"  ! {stor_cd} {sale_dt} 조회 실패: {last_err}")
-    return []
+    return None
 
 
 def thumb_url(item: dict) -> str:
@@ -175,16 +177,34 @@ def build_day(items: list[dict]) -> dict:
     return {"dine_in": dine_in, "takeout": takeout}
 
 
-def collect(days: int) -> dict:
+def collect(days: int, previous: dict | None = None) -> dict:
     start = datetime.now(KST).date()
     dates = [(start + timedelta(days=i)).isoformat() for i in range(days)]
     data: dict[str, dict] = {}
+    previous = previous or {}
+    requests_total = 0
+    requests_failed = 0
 
     for idx, (stor_cd, stor_nm) in enumerate(STORES, 1):
         dates_map: dict[str, dict] = {}
+        prev_dates = (previous.get(stor_cd) or {}).get("dates") or {}
         for sale_dt in dates:
+            requests_total += 1
             items = fetch_menu(stor_cd, sale_dt)
+            prev_day = prev_dates.get(sale_dt)
+
+            if items is None:
+                # 조회 실패 - 기존 파일에 같은 날짜가 있으면 그대로 둡니다.
+                requests_failed += 1
+                if prev_day:
+                    dates_map[sale_dt] = prev_day
+                continue
+
             day = build_day(items)
+            # 응답이 비어 오는 순간이 있어, 기존에 있던 날짜를 지우지는 않습니다.
+            if prev_day and not (day["dine_in"] or day["takeout"]):
+                dates_map[sale_dt] = prev_day
+                continue
             if day["dine_in"] or day["takeout"]:
                 dates_map[sale_dt] = day
             time.sleep(0.15)
@@ -196,6 +216,13 @@ def collect(days: int) -> dict:
             f"테이크아웃 {sum(len(d['takeout']) for d in dates_map.values())}종)"
         )
 
+    if requests_total and requests_failed / requests_total > 0.3:
+        log(
+            f"조회 실패가 너무 많습니다 ({requests_failed}/{requests_total}). "
+            "data.json 을 덮어쓰지 않고 종료합니다."
+        )
+        raise SystemExit(2)
+
     return data
 
 
@@ -205,7 +232,14 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=OUT_PATH, help="출력 파일 경로")
     args = parser.parse_args()
 
-    data = collect(args.days)
+    previous = None
+    if args.out.exists():
+        try:
+            previous = json.loads(args.out.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001 - 깨진 파일이면 새로 만듭니다
+            previous = None
+
+    data = collect(args.days, previous)
 
     if not any(store["dates"] for store in data.values()):
         log("식단을 하나도 받지 못했습니다. API 응답을 확인하세요.")
