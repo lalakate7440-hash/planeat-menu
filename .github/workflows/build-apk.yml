@@ -1,0 +1,76 @@
+name: Build PlanEAT APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-apk.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/PlanEAT-Menu.apk
+          ls -l dist
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlanEAT-Menu-apk
+          path: dist/PlanEAT-Menu.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish to GitHub Release (latest)
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: PlanEAT 사내식당 APK (latest)
+          body: |
+            PlanEAT 사내식당 메뉴 앱의 최신 빌드입니다.
+
+            - 다운로드: 아래 **PlanEAT-Menu.apk** 파일
+            - 설치: 내려받은 APK 파일을 열고 "출처를 알 수 없는 앱 설치" 허용 후 설치
+            - 앱에서 보이는 화면: https://lalakate7440-hash.github.io/planeat-menu/
+
+            커밋 `${{ github.sha }}` 기준 자동 빌드.
+          files: dist/PlanEAT-Menu.apk
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
