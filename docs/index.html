@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="수원 사내식당 10곳의 중식 식단과 테이크아웃 메뉴를 보고, 별점(★1~5)으로 내 픽을 정하는 앱" />
+  <meta name="theme-color" content="#f8f6f0" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#151413" media="(prefers-color-scheme: dark)" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="PlanEAT 사내식당" />
+  <title>PlanEAT 사내식당 메뉴 픽 &amp; 별점 추천</title>
+  <style>
+    :root {
+      --bg: #f8f6f0;
+      --surface: #ffffff;
+      --surface-soft: #f2ede4;
+      --border: #e3dad0;
+      --text: #221f1d;
+      --text-muted: #786f65;
+      --accent: #2b6cb0;
+      --accent-soft: #e8f0fe;
+      --good: #2a7e58;
+      --good-soft: #e6f5ee;
+      --star: #f59e0b;
+      --star-off: #d8d0c5;
+      --bad: #b94242;
+      --bad-soft: #faebeb;
+      --shadow: 0 2px 10px rgba(34, 31, 29, 0.05);
+      --radius: 16px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #151413;
+        --surface: #201e1b;
+        --surface-soft: #292623;
+        --border: #3c3731;
+        --text: #f4eee7;
+        --text-muted: #aca398;
+        --accent: #4299e1;
+        --accent-soft: rgba(66, 153, 225, 0.18);
+        --good: #48bb78;
+        --good-soft: rgba(72, 187, 120, 0.18);
+        --star: #fbbf24;
+        --star-off: #4a443d;
+        --bad: #e53e3e;
+        --bad-soft: rgba(229, 62, 62, 0.18);
+        --shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+      }
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    .app {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px 16px calc(32px + env(safe-area-inset-bottom));
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-family: 'Jua', 'Pretendard', sans-serif;
+      font-size: 24px;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+    }
+
+    .title-wrap p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--good-soft);
+      color: var(--good);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--good);
+    }
+
+    .selector-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .selector-bar::-webkit-scrollbar { display: none; }
+
+    .stor-btn {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .stor-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--surface-soft);
+      border-radius: 14px;
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 9px 6px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow);
+    }
+
+    .date-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .date-strip::-webkit-scrollbar { display: none; }
+
+    .date-pill {
+      flex: 0 0 auto;
+      min-width: 66px;
+      padding: 8px 10px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      text-align: center;
+      cursor: pointer;
+    }
+    .date-pill.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .date-pill .dow {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: block;
+    }
+    .date-pill .day {
+      font-size: 14.5px;
+      font-weight: 700;
+      display: block;
+      margin-top: 2px;
+    }
+    .date-pill .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      margin: 4px auto 0;
+      background: transparent;
+    }
+    .date-pill.has-pick .dot { background: var(--accent); }
+    .date-pill.has-rec:not(.has-pick) .dot { background: var(--good); }
+
+    .meal-filter {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+    .rec-banner {
+      background: var(--good-soft);
+      border: 1px solid rgba(42, 126, 88, 0.28);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .rec-banner h2 {
+      margin: 0 0 4px;
+      font-size: 14px;
+      color: var(--good);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .rec-banner p { margin: 0; font-size: 13px; }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 18px 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .corners-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 680px) {
+      .corners-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (min-width: 960px) {
+      .corners-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .corner-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .corner-card.picked { border-color: var(--accent); }
+    .corner-card.recommended { border-color: var(--good); }
+
+    .card-photo {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+      background: var(--surface-soft);
+      display: block;
+    }
+
+    .card-body {
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .corner-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .corner-title { font-size: 14.5px; font-weight: 700; }
+    .corner-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 1px; }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge-pick { background: var(--accent-soft); color: var(--accent); }
+    .badge-good { background: var(--good-soft); color: var(--good); }
+    .badge-star { background: rgba(245, 158, 11, 0.15); color: #b45309; }
+
+    .main-dish-box {
+      background: var(--surface-soft);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    .main-dish-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .main-dish-name {
+      font-size: 14.5px;
+      font-weight: 700;
+      word-break: keep-all;
+    }
+
+    .stars {
+      display: inline-flex;
+      align-items: center;
+      gap: 1px;
+      flex-shrink: 0;
+    }
+    .star-btn {
+      border: none;
+      background: transparent;
+      padding: 2px 1.5px;
+      font-size: 17px;
+      line-height: 1;
+      cursor: pointer;
+      color: var(--star-off);
+    }
+    .star-btn.filled { color: var(--star); }
+
+    .sub-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .sub-tag {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: var(--surface-soft);
+      border-radius: 6px;
+      padding: 2px 6px;
+      cursor: pointer;
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+    }
+    .cal-info { font-size: 11.5px; color: var(--text-muted); }
+
+    .pick-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pick-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Takeout list */
+    .takeout-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .to-row {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow);
+    }
+    .to-row.picked { border-color: var(--accent); background: var(--accent-soft); }
+    .to-row.recommended { border-color: var(--good); }
+    .to-thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: var(--surface-soft);
+    }
+    .to-info { min-width: 0; flex: 1; }
+    .to-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      word-break: keep-all;
+    }
+    .to-note {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .to-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    /* Month View */
+    .month-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .month-head h2 { margin: 0; font-size: 17px; }
+    .month-nav {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      font-size: 12px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .month-nav:active { background: var(--surface-soft); }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .cal-dow {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding-bottom: 4px;
+    }
+    .cal-cell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 6px;
+      min-height: 80px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+    .cal-cell.empty { background: transparent; border-color: transparent; cursor: default; }
+    .cal-cell.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .cal-num { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+    .cal-pick {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cal-rec { font-size: 10.5px; color: var(--good); font-weight: 600; }
+
+    /* Pref View */
+    .pref-filter {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .dict-list { display: flex; flex-direction: column; gap: 8px; }
+    .dict-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .dict-name { font-size: 14px; font-weight: 600; }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+      font-size: 13.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title-wrap">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <h1>🍱 PlanEAT 사내식당 메뉴 픽</h1>
+          <span class="live-badge"><span class="live-dot"></span>실시간 연동</span>
+        </div>
+        <p>수원 디지털연구소 · 일반식 + 테이크아웃 개별 별점(★1~5) 추천</p>
+      </div>
+    </header>
+
+    <div class="selector-bar" id="storBar"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="daily">오늘·일별 식단</button>
+      <button class="tab-btn" data-tab="month">월간 미리 픽</button>
+      <button class="tab-btn" data-tab="prefs">내 별점 사전</button>
+    </div>
+
+    <main id="viewDaily">
+      <div class="date-strip" id="dateStrip"></div>
+      <div class="meal-filter" id="mealFilter">
+        <button class="chip active" data-meal="all">전체 보기</button>
+        <button class="chip" data-meal="dine">🍽️ 일반식</button>
+        <button class="chip" data-meal="takeout">🥡 테이크아웃</button>
+      </div>
+      <div id="recBanner"></div>
+      <div id="dailyContent"></div>
+    </main>
+
+    <main id="viewMonth" style="display:none;">
+      <div class="month-head">
+        <button class="month-nav" id="prevMonth" aria-label="이전 달">◀</button>
+        <h2 id="monthLabel">평일 식단</h2>
+        <button class="month-nav" id="nextMonth" aria-label="다음 달">▶</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </main>
+
+    <main id="viewPrefs" style="display:none;">
+      <div class="pref-filter">
+        <button class="chip active" data-filter="all">전체</button>
+        <button class="chip" data-filter="5">★ 5점 (최애)</button>
+        <button class="chip" data-filter="4plus">★ 4점 이상 (추천)</button>
+        <button class="chip" data-filter="3">★ 3점 (보통)</button>
+        <button class="chip" data-filter="low">★ 2점 이하 (기피)</button>
+      </div>
+      <div class="dict-list" id="dictList"></div>
+    </main>
+  </div>
+
+  <script>
+    // 식단 데이터는 같은 폴더의 data.json 에서 불러옵니다. (주 1회 자동 갱신)
+    const PLANEAT_DATA = {};
+    const RATE_PREFIX = "rate:";
+    const PICK_PREFIX = "pick:";
+    const STOR_KEY = "planeat_selected_stor";
+    const DOW_KO = ["일", "월", "화", "수", "목", "금", "토"];
+
+    let currentStorId = localStorage.getItem(STOR_KEY) || "CAF36";
+    let selectedDate = "";
+    let currentTab = "daily";
+    let mealFilter = "all";
+    let prefFilter = "all";
+    let monthCursor = null;
+
+    function todayIso() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function monthFromDate(dateStr) {
+      const d = new Date((dateStr || todayIso()) + "T00:00:00");
+      return new Date(d.getFullYear(), d.getMonth(), 1);
+    }
+
+    function allStorDates() {
+      const set = new Set();
+      for (const st of Object.values(PLANEAT_DATA)) {
+        for (const d of Object.keys(st.dates || {})) set.add(d);
+      }
+      return [...set].sort();
+    }
+
+    // 지금 식당에서 "오늘", 없으면 다음 평일, 그것도 없으면 마지막 날을 골라요.
+    function firstAvailableDate() {
+      const dates = getStorDates(currentStorId);
+      if (!dates.length) return allStorDates()[0] || "";
+      if (dates.includes(todayIso())) return todayIso();
+      const upcoming = dates.find(d => d >= todayIso());
+      return upcoming || dates[dates.length - 1];
+    }
+
+    function normMenu(name) {
+      return (name || "").trim().replace(/\s+/g, " ");
+    }
+
+    function getRate(name) {
+      const v = Number(localStorage.getItem(RATE_PREFIX + normMenu(name)) || 0);
+      return v >= 1 && v <= 5 ? v : 0;
+    }
+
+    function setRate(name, stars) {
+      const key = RATE_PREFIX + normMenu(name);
+      if (getRate(name) === stars) {
+        localStorage.removeItem(key);
+      } else {
+        localStorage.setItem(key, String(stars));
+      }
+    }
+
+    function getPick(dateStr) {
+      return localStorage.getItem(PICK_PREFIX + dateStr) || "";
+    }
+
+    function setPick(dateStr, desc) {
+      const key = PICK_PREFIX + dateStr;
+      if (getPick(dateStr) === desc) {
+        localStorage.removeItem(key);
+      } else {
+        localStorage.setItem(key, desc);
+      }
+    }
+
+    function getStorDates(storId) {
+      const s = PLANEAT_DATA[storId];
+      if (!s || !s.dates) return [];
+      return Object.keys(s.dates).sort();
+    }
+
+    function scoreCorner(corner) {
+      const high = [];
+      const low = [];
+      let sum = 0;
+      let cnt = 0;
+      for (const item of corner.items) {
+        const r = getRate(item);
+        if (r > 0) {
+          sum += r;
+          cnt++;
+          if (r >= 4) high.push({ name: item, r });
+          if (r <= 2) low.push({ name: item, r });
+        }
+      }
+      const avg = cnt > 0 ? +(sum / cnt).toFixed(1) : 0;
+      const score = high.reduce((acc, x) => acc + (x.r - 3), 0) - low.length;
+      return { high, low, avg, cnt, score };
+    }
+
+    function dayHasRec(storId, dateStr) {
+      const day = PLANEAT_DATA[storId]?.dates[dateStr];
+      if (!day) return false;
+      const dRec = (day.dine_in || []).some(c => scoreCorner(c).high.length > 0);
+      const tRec = (day.takeout || []).some(t => getRate(t.name) >= 4);
+      return dRec || tRec;
+    }
+
+    function renderStars(name, currentRate) {
+      const enc = encodeURIComponent(name);
+      let html = `<div class="stars" role="group">`;
+      for (let s = 1; s <= 5; s++) {
+        html += `<button class="star-btn ${s <= currentRate ? "filled" : ""}" data-item="${enc}" data-star="${s}" title="${s}점">★</button>`;
+      }
+      html += `</div>`;
+      return html;
+    }
+
+    function renderStorBar() {
+      const bar = document.getElementById("storBar");
+      bar.innerHTML = Object.entries(PLANEAT_DATA).map(([id, s]) => `
+        <button class="stor-btn ${id === currentStorId ? "active" : ""}" data-stor="${id}">
+          ${s.name}
+        </button>
+      `).join("");
+
+      bar.querySelectorAll(".stor-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          currentStorId = btn.dataset.stor;
+          localStorage.setItem(STOR_KEY, currentStorId);
+          const dates = getStorDates(currentStorId);
+          if (!dates.includes(selectedDate) && dates.length > 0) {
+            selectedDate = firstAvailableDate();
+          }
+          renderAll();
+        });
+      });
+    }
+
+    function renderDateStrip() {
+      const strip = document.getElementById("dateStrip");
+      const dates = getStorDates(currentStorId);
+      if (!dates.includes(selectedDate) && dates.length > 0) selectedDate = firstAvailableDate();
+
+      strip.innerHTML = dates.map(d => {
+        const dt = new Date(d + "T00:00:00");
+        const dow = DOW_KO[dt.getDay()];
+        const label = `${dt.getMonth() + 1}/${dt.getDate()}`;
+        const hasRec = dayHasRec(currentStorId, d);
+        const hasPick = !!getPick(d);
+        const cls = [
+          "date-pill",
+          d === selectedDate ? "active" : "",
+          hasPick ? "has-pick" : "",
+          hasRec ? "has-rec" : ""
+        ].filter(Boolean).join(" ");
+        return `
+          <button class="${cls}" data-date="${d}">
+            <span class="dow">${dow}</span>
+            <span class="day">${label}</span>
+            <span class="dot"></span>
+          </button>
+        `;
+      }).join("");
+
+      strip.querySelectorAll(".date-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedDate = btn.dataset.date;
+          renderAll();
+        });
+      });
+    }
+
+    function renderDaily() {
+      const s = PLANEAT_DATA[currentStorId];
+      const dayObj = s?.dates[selectedDate] || { dine_in: [], takeout: [] };
+      const dineCorners = dayObj.dine_in || [];
+      const takeoutItems = dayObj.takeout || [];
+      const banner = document.getElementById("recBanner");
+      const container = document.getElementById("dailyContent");
+      const pickDesc = getPick(selectedDate);
+
+      const recDine = dineCorners
+        .map(c => ({ type: 'dine', label: `[${c.corner}] ${c.main}`, s: scoreCorner(c) }))
+        .filter(x => x.s.high.length > 0)
+        .sort((a, b) => b.s.score - a.s.score);
+
+      const recTo = takeoutItems
+        .map(t => ({ type: 'to', label: `[테카] ${t.name}`, r: getRate(t.name) }))
+        .filter(x => x.r >= 4)
+        .sort((a, b) => b.r - a.r);
+
+      const recTexts = [];
+      if (recDine.length > 0) recTexts.push(`일반식: <strong>${recDine[0].label}</strong>`);
+      if (recTo.length > 0) recTexts.push(`테카: <strong>${recTo.slice(0, 2).map(x => `${x.label.replace('[테카] ', '')}(★${x.r})`).join(', ')}</strong>`);
+
+      if (recTexts.length > 0) {
+        banner.innerHTML = `
+          <div class="rec-banner">
+            <h2>✨ 별점 4점 이상 추천 메뉴가 떴어요!</h2>
+            <p>${recTexts.join(' · ')}</p>
+          </div>
+        `;
+      } else {
+        banner.innerHTML = "";
+      }
+
+      if (dineCorners.length === 0 && takeoutItems.length === 0) {
+        container.innerHTML = `<div class="empty-state">이 날짜에는 식당 운영 정보가 없거나 휴일이에요.</div>`;
+        return;
+      }
+
+      let html = "";
+
+      if (mealFilter === "all" || mealFilter === "dine") {
+        if (dineCorners.length > 0) {
+          html += `<div class="section-title">🍽️ 일반식 (${dineCorners.length}개 코너)</div>`;
+          html += `<div class="corners-grid">` + dineCorners.map(corner => {
+            const stats = scoreCorner(corner);
+            const thisPickId = `${s.name} · ${corner.corner} (${corner.main})`;
+            const isPicked = pickDesc === thisPickId;
+            const isRec = stats.high.length > 0 && stats.score >= 1;
+            const cardCls = [
+              "corner-card",
+              isPicked ? "picked" : "",
+              isRec && !isPicked ? "recommended" : ""
+            ].filter(Boolean).join(" ");
+
+            const badges = [];
+            if (isPicked) badges.push(`<span class="badge badge-pick">내 픽 ✓</span>`);
+            if (stats.cnt > 0) badges.push(`<span class="badge badge-star">★ ${stats.avg}</span>`);
+            if (isRec && !isPicked) badges.push(`<span class="badge badge-good">추천</span>`);
+
+            const mainRate = getRate(corner.main);
+            const subs = corner.items.slice(1);
+
+            return `
+              <section class="${cardCls}">
+                ${corner.img ? `<img class="card-photo" src="${corner.img}" alt="${corner.main}" loading="lazy" onerror="this.style.display='none'" />` : ""}
+                <div class="card-body">
+                  <div class="corner-head">
+                    <div>
+                      <div class="corner-title">${corner.corner}</div>
+                      <div class="corner-sub">${s.name}</div>
+                    </div>
+                    <div style="display:flex;gap:4px;flex-wrap:wrap;">${badges.join("")}</div>
+                  </div>
+                  <div class="main-dish-box">
+                    <div class="main-dish-head">
+                      <span class="main-dish-name">${corner.main}</span>
+                      ${renderStars(corner.main, mainRate)}
+                    </div>
+                  </div>
+                  <div class="sub-items">
+                    ${subs.map(it => {
+                      const r = getRate(it);
+                      const starTxt = r > 0 ? ` ★${r}` : "";
+                      return `<span class="sub-tag" data-sub="${encodeURIComponent(it)}">${it}${starTxt}</span>`;
+                    }).join("")}
+                  </div>
+                  <div class="card-footer">
+                    <span class="cal-info">${corner.calorie > 0 ? corner.calorie + ' kcal' : '중식'}</span>
+                    <button class="pick-btn ${isPicked ? "active" : ""}" data-pick="${encodeURIComponent(thisPickId)}">
+                      ${isPicked ? "픽 완료" : "이날 이거 먹기"}
+                    </button>
+                  </div>
+                </div>
+              </section>
+            `;
+          }).join("") + `</div>`;
+        } else if (mealFilter === "dine") {
+          html += `<div class="empty-state">일반식 정보가 없어요.</div>`;
+        }
+      }
+
+      if (mealFilter === "all" || mealFilter === "takeout") {
+        if (takeoutItems.length > 0) {
+          html += `<div class="section-title">🥡 테이크아웃 개별 메뉴 (${takeoutItems.length}종)</div>`;
+          html += `<div class="takeout-list">` + takeoutItems.map(to => {
+            const r = getRate(to.name);
+            const thisPickId = `${s.name} · 테카 (${to.name})`;
+            const isPicked = pickDesc === thisPickId;
+            const isRec = r >= 4;
+            const cls = [
+              "to-row",
+              isPicked ? "picked" : "",
+              isRec && !isPicked ? "recommended" : ""
+            ].filter(Boolean).join(" ");
+
+            const noteParts = [];
+            if (to.calorie > 0) noteParts.push(`${to.calorie} kcal`);
+            if (to.sub_note) noteParts.push(to.sub_note);
+
+            return `
+              <div class="${cls}">
+                ${to.img ? `<img class="to-thumb" src="${to.img}" alt="${to.name}" loading="lazy" onerror="this.style.display='none'" />` : ""}
+                <div class="to-info">
+                  <div class="to-name">${isRec ? "✨ " : ""}${to.name}</div>
+                  ${noteParts.length > 0 ? `<div class="to-note">${noteParts.join(" · ")}</div>` : ""}
+                </div>
+                <div class="to-actions">
+                  ${renderStars(to.name, r)}
+                  <button class="pick-btn ${isPicked ? "active" : ""}" data-pick="${encodeURIComponent(thisPickId)}">
+                    ${isPicked ? "픽 완료" : "이날 픽"}
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join("") + `</div>`;
+        } else if (mealFilter === "takeout") {
+          html += `<div class="empty-state">이 식당에는 테이크아웃 메뉴가 등록되어 있지 않아요.</div>`;
+        }
+      }
+
+      container.innerHTML = html;
+
+      container.querySelectorAll(".star-btn").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          setRate(decodeURIComponent(btn.dataset.item), Number(btn.dataset.star));
+          renderAll();
+        });
+      });
+
+      container.querySelectorAll(".pick-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          setPick(selectedDate, decodeURIComponent(btn.dataset.pick));
+          renderAll();
+        });
+      });
+
+      container.querySelectorAll(".sub-tag").forEach(tag => {
+        tag.addEventListener("click", () => {
+          const name = decodeURIComponent(tag.dataset.sub);
+          const cur = getRate(name);
+          const next = cur === 5 ? 0 : (cur === 0 ? 5 : cur + 1);
+          setRate(name, next);
+          renderAll();
+        });
+      });
+    }
+
+    function shiftMonth(delta) {
+      const base = monthCursor || monthFromDate(selectedDate);
+      monthCursor = new Date(base.getFullYear(), base.getMonth() + delta, 1);
+      renderMonth();
+    }
+
+    function renderMonth() {
+      const grid = document.getElementById("calGrid");
+      const label = document.getElementById("monthLabel");
+      const cursor = monthCursor || monthFromDate(selectedDate);
+      monthCursor = cursor;
+      const y = cursor.getFullYear();
+      const m = cursor.getMonth();
+      label.textContent = `${y}년 ${m + 1}월 평일 식단`;
+
+      const dows = ["월", "화", "수", "목", "금"];
+      let html = dows.map(d => `<div class="cal-dow">${d}</div>`).join("");
+
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      let firstWeekday = null;
+      const weekdays = [];
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dt = new Date(y, m, d);
+        const wd = dt.getDay();
+        if (wd >= 1 && wd <= 5) {
+          if (firstWeekday === null) firstWeekday = wd;
+          const dateStr = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+          weekdays.push({ d, dateStr });
+        }
+      }
+
+      for (let i = 1; i < firstWeekday; i++) {
+        html += `<div class="cal-cell empty"></div>`;
+      }
+
+      weekdays.forEach(({ d, dateStr }) => {
+        const pick = getPick(dateStr);
+        const hasRec = dayHasRec(currentStorId, dateStr);
+        const cls = ["cal-cell", dateStr === selectedDate ? "selected" : ""].filter(Boolean).join(" ");
+        html += `
+          <div class="${cls}" data-date="${dateStr}">
+            <span class="cal-num">${d}</span>
+            ${pick ? `<span class="cal-pick">✓ ${pick.split('·')[1] || pick}</span>` : ""}
+            ${!pick && hasRec ? `<span class="cal-rec">★ 추천메뉴</span>` : ""}
+          </div>
+        `;
+      });
+
+      grid.innerHTML = html;
+      grid.querySelectorAll(".cal-cell[data-date]").forEach(cell => {
+        cell.addEventListener("click", () => {
+          selectedDate = cell.dataset.date;
+          monthCursor = monthFromDate(selectedDate);
+          switchTab("daily");
+        });
+      });
+    }
+
+    function renderPrefs() {
+      const list = document.getElementById("dictList");
+      const entries = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k.startsWith(RATE_PREFIX)) {
+          const name = k.slice(RATE_PREFIX.length);
+          const r = Number(localStorage.getItem(k) || 0);
+          if (r < 1 || r > 5) continue;
+          if (prefFilter === "5" && r !== 5) continue;
+          if (prefFilter === "4plus" && r < 4) continue;
+          if (prefFilter === "3" && r !== 3) continue;
+          if (prefFilter === "low" && r > 2) continue;
+          entries.push({ name, r });
+        }
+      }
+      entries.sort((a, b) => b.r - a.r || a.name.localeCompare(b.name, "ko"));
+
+      if (entries.length === 0) {
+        list.innerHTML = `<div class="empty-state">아직 별점을 매긴 메뉴가 없어요.<br/>식단표에서 메뉴 옆 별(★)을 눌러 점수를 매겨보세요!</div>`;
+        return;
+      }
+
+      list.innerHTML = entries.map(({ name, r }) => `
+        <div class="dict-item">
+          <span class="dict-name">${name}</span>
+          ${renderStars(name, r)}
+        </div>
+      `).join("");
+
+      list.querySelectorAll(".star-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          setRate(decodeURIComponent(btn.dataset.item), Number(btn.dataset.star));
+          renderAll();
+        });
+      });
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.getElementById("viewDaily").style.display = tab === "daily" ? "block" : "none";
+      document.getElementById("viewMonth").style.display = tab === "month" ? "block" : "none";
+      document.getElementById("viewPrefs").style.display = tab === "prefs" ? "block" : "none";
+      renderAll();
+    }
+
+    function renderAll() {
+      renderStorBar();
+      renderDateStrip();
+      if (currentTab === "daily") renderDaily();
+      if (currentTab === "month") renderMonth();
+      if (currentTab === "prefs") renderPrefs();
+    }
+
+    function bindEvents() {
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      document.querySelectorAll("#mealFilter .chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          mealFilter = chip.dataset.meal;
+          document.querySelectorAll("#mealFilter .chip").forEach(c => c.classList.toggle("active", c === chip));
+          renderDaily();
+        });
+      });
+
+      document.querySelectorAll(".pref-filter .chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          prefFilter = chip.dataset.filter;
+          document.querySelectorAll(".pref-filter .chip").forEach(c => c.classList.toggle("active", c === chip));
+          renderPrefs();
+        });
+      });
+
+      const prev = document.getElementById("prevMonth");
+      const next = document.getElementById("nextMonth");
+      if (prev) prev.addEventListener("click", () => shiftMonth(-1));
+      if (next) next.addEventListener("click", () => shiftMonth(1));
+    }
+
+    async function loadData() {
+      const res = await fetch("./data.json", { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      Object.assign(PLANEAT_DATA, data);
+    }
+
+    (async function start() {
+      try {
+        await loadData();
+      } catch (err) {
+        document.getElementById("dailyContent").innerHTML =
+          `<div class="empty-state">식단 정보를 불러오지 못했어요.<br/>인터넷 연결을 확인한 뒤 다시 열어 주세요.</div>`;
+        return;
+      }
+
+      const ids = Object.keys(PLANEAT_DATA);
+      if (ids.length === 0) {
+        document.getElementById("dailyContent").innerHTML =
+          `<div class="empty-state">아직 등록된 식단이 없어요.</div>`;
+        return;
+      }
+
+      if (!PLANEAT_DATA[currentStorId]) currentStorId = ids[0];
+      selectedDate = firstAvailableDate();
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# 빌드 산출물
+build/
+.gradle/
+dist/
+local.properties
+*.apk
+*.iml
+.idea/
+
+# 파이썬
+__pycache__/
+*.pyc

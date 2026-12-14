@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="PlanEAT 사내식당">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#184274"/>
+      <stop offset="1" stop-color="#2b6cb0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="120" ry="120" fill="url(#bg)"/>
+  <path d="M256 126l13.4 41.3h43.4l-35.1 25.5 13.4 41.3L256 208.6l-35.1 25.5 13.4-41.3-35.1-25.5h43.4z" fill="#f59e0b"/>
+  <path d="M99 226h314v34a8 8 0 0 1-8 8H107a8 8 0 0 1-8-8z" fill="#ffffff"/>
+  <path d="M97 245a159 159 0 0 0 318 0z" fill="#ffffff" transform="translate(0,10)"/>
+  <ellipse cx="256" cy="258" rx="135" ry="30" fill="#f8f6f0"/>
+  <rect x="205" y="438" width="102" height="24" rx="12" fill="#ffffff"/>
+</svg>
