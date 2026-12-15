@@ -335,7 +335,26 @@
     }
     .rec-jump:active { background: #fdf0d6; }
     .rec-jump b { color: #a86300; font-weight: 800; }
-    .rec-more { font-size: 11.5px; color: #a3773a; }
+    .rec-head .rec-htxt { min-width: 0; }
+    .rec-head .rec-sub {
+      display: block;
+      margin-top: 2px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #a3773a;
+      letter-spacing: -0.1px;
+    }
+    .rec-more {
+      border: none;
+      background: transparent;
+      padding: 6px 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #a3773a;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .rec-more:active { opacity: 0.65; }
 
     /* ---------- 메뉴 카드 ---------- */
     .grid {
@@ -980,6 +999,7 @@
 
     <main class="view" id="viewDaily">
       <div id="recBox"></div>
+      <div id="recBox2"></div>
       <div id="dailyContent"></div>
     </main>
 
@@ -1077,6 +1097,8 @@
     var orderKey = '';
     var orderDine = [];
     var orderTo = [];
+    var top5Expanded = false;
+    var top5Scan = {};
 
     /* ---------- 작은 도우미 ---------- */
     function $(id) { return document.getElementById(id); }
@@ -1130,6 +1152,7 @@
 
     function setRate(name, stars) {
       var key = RATE_PREFIX + normMenu(name);
+      top5Scan = {};
       if (getRate(name) === stars) {
         localStorage.removeItem(key);
         return 0;
@@ -1264,6 +1287,7 @@
         if (d === selectedDate) cls += ' on';
         var mark = '';
         if (getPick(d)) mark = '<span class="mark" style="background:#2f6fd0"></span>';
+        else if (scanTop5(d).length) mark = '<span class="mark" style="background:#f59e0b"></span>';
         else if (dayHasRec(currentStorId, d)) mark = '<span class="mark"></span>';
         html += '<button class="' + cls + '" data-date="' + d + '">' + mark +
           '<span class="dw">' + DOW_KO[dow] + '</span>' +
@@ -1308,16 +1332,125 @@
     }
 
     function top5BoxHtml(list) {
+      var shown = top5Expanded ? list.length : Math.min(list.length, 6);
       var jumps = '';
-      for (var i = 0; i < list.length && i < 6; i++) {
+      for (var i = 0; i < shown; i++) {
         var it = list[i];
-        jumps += '<button class="rec-jump" data-act="rec-jump" data-target="' + esc(it.target) + '">' +
-          it.kind + (it.sub ? ' · ' + esc(it.sub) : '') + ' <b>' + esc(it.name) + '</b></button>';
+        jumps += '<button class="rec-jump" data-act="rec-jump" data-stor="' + esc(it.stor) +
+          '" data-meal="' + esc(it.meal) + '" data-corner="' + esc(it.corner) +
+          '" data-name="' + esc(it.name) + '">' +
+          '<b>' + esc(it.label) + '</b> · ' + (it.meal === 'takeout' ? '🥡 ' : '') + esc(it.name) + '</button>';
       }
-      if (list.length > 6) jumps += '<span class="rec-more">외 ' + (list.length - 6) + '개</span>';
+      if (list.length > shown) {
+        jumps += '<button class="rec-more" data-act="rec-more">외 ' + (list.length - shown) + '개 더 보기</button>';
+      } else if (top5Expanded && list.length > 6) {
+        jumps += '<button class="rec-more" data-act="rec-more">접기</button>';
+      }
       return '<div class="rec-box top5">' +
-        '<div class="rec-head"><span class="ic">⭐</span><b>5점 최애 메뉴가 오늘 또 떴어요!</b></div>' +
+        '<div class="rec-head"><span class="ic">⭐</span><div class="rec-htxt">' +
+        '<b>5점 최애 메뉴가 오늘 또 떴어요!</b>' +
+        '<span class="rec-sub">오늘 전체 식당 ' + list.length + '개 메뉴 · 식당을 바꿔도 여기 그대로</span>' +
+        '</div></div>' +
         '<div class="rec-jumps">' + jumps + '</div></div>';
+    }
+
+    /* 오늘 날짜의 모든 식당에서 내 별점 ★5 인 메뉴를 모집니다.
+       일반식 주메뉴·부가메뉴·테이크아웃 모두 포함하고, 같은 식당의 같은 메뉴 이름은 한 번만 담습니다. */
+    function scanTop5(dateStr) {
+      if (!dateStr) return [];
+      if (top5Scan[dateStr]) return top5Scan[dateStr];
+      var out = [];
+      var seen = {};
+      var ids = Object.keys(PLANEAT_DATA);
+      for (var i = 0; i < ids.length; i++) {
+        var id = ids[i];
+        var s = PLANEAT_DATA[id];
+        var day = s && s.dates ? s.dates[dateStr] : null;
+        if (!day) continue;
+        var label = s.name || id;
+        var dine = day.dine_in || [];
+        for (var c = 0; c < dine.length; c++) {
+          var items = dine[c].items || [dine[c].main];
+          for (var m = 0; m < items.length; m++) {
+            if (getRate(items[m]) !== 5) continue;
+            var k1 = id + '|' + normMenu(items[m]);
+            if (seen[k1]) continue;
+            seen[k1] = 1;
+            out.push({ stor: id, label: label, meal: 'dine', corner: dine[c].corner, name: items[m] });
+          }
+        }
+        var to = day.takeout || [];
+        for (var t = 0; t < to.length; t++) {
+          if (getRate(to[t].name) !== 5) continue;
+          var k2 = id + '|' + normMenu(to[t].name);
+          if (seen[k2]) continue;
+          seen[k2] = 1;
+          out.push({ stor: id, label: label, meal: 'takeout', corner: '__to', name: to[t].name });
+        }
+      }
+      top5Scan[dateStr] = out;
+      return out;
+    }
+
+    function setMealFilter(m) {
+      mealFilter = m;
+      var radios = document.querySelectorAll('#mealRow .radio');
+      for (var i = 0; i < radios.length; i++) {
+        var on = radios[i].getAttribute('data-meal') === m;
+        radios[i].classList.toggle('on', on);
+        radios[i].setAttribute('aria-checked', on ? 'true' : 'false');
+      }
+    }
+
+    function findMenuCard(corner, name) {
+      var cards = document.querySelectorAll('#dailyContent .card');
+      for (var i = 0; i < cards.length; i++) {
+        if (cards[i].getAttribute('data-corner') === corner &&
+            cards[i].getAttribute('data-name') === name) return cards[i];
+      }
+      return null;
+    }
+
+    function flashMenuCard(el) {
+      if (!el) return;
+      if (el.scrollIntoView) {
+        try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) { el.scrollIntoView(); }
+      }
+      el.classList.remove('flash');
+      void el.offsetWidth;
+      el.classList.add('flash');
+      setTimeout(function () { el.classList.remove('flash'); }, 1400);
+    }
+
+    /* ★5 최애 칩을 눌렀을 때: 다른 식당 메뉴면 그 식당으로 옮기고, 필요하면 식사 구분을 '전체'로 맞춘 뒤 해당 카드로 이동합니다. */
+    function jumpToTop5(stor, meal, corner, name) {
+      var movedStor = '';
+      if (stor && stor !== currentStorId && PLANEAT_DATA[stor]) {
+        currentStorId = stor;
+        localStorage.setItem(STOR_KEY, currentStorId);
+        toLimit = 24;
+        orderKey = '';
+        if (getStorDates(currentStorId).indexOf(selectedDate) === -1) selectedDate = firstAvailableDate();
+        movedStor = PLANEAT_DATA[currentStorId].name || '';
+      }
+      if ((meal === 'takeout' && mealFilter === 'dine') || (meal === 'dine' && mealFilter === 'takeout')) {
+        setMealFilter('all');
+      }
+      renderAll();
+
+      var el = findMenuCard(corner, name);
+      if (!el && corner === '__to') {
+        var s = PLANEAT_DATA[currentStorId];
+        var day = s && s.dates ? s.dates[selectedDate] : null;
+        var all = (day && day.takeout) || [];
+        if (all.length > toLimit) {
+          toLimit = all.length;
+          renderDaily();
+          el = findMenuCard(corner, name);
+        }
+      }
+      flashMenuCard(el);
+      if (movedStor) toast(movedStor + ' 메뉴로 이동했어요');
     }
 
     /* ★5 → ★4 → 나머지(기존 순서) 로 정렬한 배열을 돌려줍니다.
@@ -1358,28 +1491,6 @@
       return { dine: orderDine, to: orderTo };
     }
 
-    function jumpToCard(target) {
-      var el = target ? document.getElementById(target) : null;
-      if (!el && target && target.indexOf('card-t-') === 0) {
-        var s = PLANEAT_DATA[currentStorId];
-        var day = s && s.dates ? s.dates[selectedDate] : null;
-        var all = (day && day.takeout) || [];
-        if (all.length > toLimit) {
-          toLimit = all.length;
-          renderDaily();
-          el = document.getElementById(target);
-        }
-      }
-      if (!el) return;
-      if (el.scrollIntoView) {
-        try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) { el.scrollIntoView(); }
-      }
-      el.classList.remove('flash');
-      void el.offsetWidth;
-      el.classList.add('flash');
-      setTimeout(function () { el.classList.remove('flash'); }, 1400);
-    }
-
     function dineCardHtml(s, corner, pickDesc, cardId) {
       var stats = scoreCorner(corner);
       var thisPickId = s.name + ' · ' + corner.corner + ' (' + corner.main + ')';
@@ -1394,7 +1505,8 @@
       if (isTop) cls += ' hero5';
       if (isPicked) cls += ' picked';
 
-      var html = '<article class="' + cls + '" id="' + esc(cardId || '') + '">';
+      var html = '<article class="' + cls + '" id="' + esc(cardId || '') + '" data-corner="' + esc(corner.corner) +
+        '" data-name="' + esc(corner.main) + '">';
       html += '<div class="card-head">' + esc(corner.corner) + '</div>';
       html += '<div class="card-thumb">';
       if (corner.img) {
@@ -1435,7 +1547,7 @@
       if (isTop) cls += ' hero5';
       if (isPicked) cls += ' picked';
 
-      var html = '<article class="' + cls + '" id="' + esc(cardId || '') + '">';
+      var html = '<article class="' + cls + '" id="' + esc(cardId || '') + '" data-corner="__to" data-name="' + esc(to.name) + '">';
       html += '<div class="card-head">테이크아웃</div>';
       html += '<div class="card-thumb">';
       html += '<span class="noimg" aria-hidden="true">🥡</span>';
@@ -1468,7 +1580,6 @@
 
       var recDine = [];
       var recTo = [];
-      var top5 = [];
 
       var ordered = orderedLists(dineCorners, takeoutItems);
       var dineList = ordered.dine;
@@ -1477,33 +1588,24 @@
       if (mealFilter !== 'takeout') {
         for (var i = 0; i < dineList.length; i++) {
           var st = scoreCorner(dineList[i]);
-          if (st.max >= 5) {
-            var items = dineList[i].items || [dineList[i].main];
-            for (var m = 0; m < items.length; m++) {
-              if (getRate(items[m]) === 5) {
-                top5.push({ kind: '일반식', sub: dineList[i].corner, name: items[m], target: 'card-d-' + i });
-              }
-            }
-          } else if (st.high.length > 0) {
-            recDine.push({ name: dineList[i].main, score: st.score });
-          }
+          if (st.max < 5 && st.high.length > 0) recDine.push({ name: dineList[i].main, score: st.score });
         }
-      } 
+      }
 
       if (mealFilter !== 'dine') {
         for (var j = 0; j < toList.length; j++) {
           var rr = getRate(toList[j].name);
-          if (rr >= 5) {
-            top5.push({ kind: '테이크아웃', sub: '', name: toList[j].name, target: 'card-t-' + j });
-          } else if (rr >= 4) {
-            recTo.push({ name: toList[j].name, r: rr });
-          }
+          if (rr >= 4 && rr < 5) recTo.push({ name: toList[j].name, r: rr });
         }
       }
       recDine.sort(function (a, b) { return b.score - a.score; });
       recTo.sort(function (a, b) { return b.r - a.r; });
 
-      $('recBox').innerHTML = top5.length ? top5BoxHtml(top5) : recBoxHtml(recDine, recTo);
+      /* ★5 최애 알림은 지금 보는 식당이 아니라 '오늘 날짜의 전체 식당'을 기준으로 만들어
+         식당·식사 구분을 바꿔도 늘 같은 자리(식사 구분 바로 아래)에 그대로 둡니다. */
+      var top5 = scanTop5(selectedDate);
+      $('recBox').innerHTML = top5.length ? top5BoxHtml(top5) : '';
+      $('recBox2').innerHTML = recBoxHtml(recDine, recTo);
 
       var container = $('dailyContent');
 
@@ -1787,7 +1889,14 @@
         }
 
         if (act === 'rec-jump') {
-          jumpToCard(actEl.getAttribute('data-target'));
+          jumpToTop5(actEl.getAttribute('data-stor'), actEl.getAttribute('data-meal'),
+            actEl.getAttribute('data-corner'), actEl.getAttribute('data-name'));
+          return;
+        }
+
+        if (act === 'rec-more') {
+          top5Expanded = !top5Expanded;
+          renderDaily();
           return;
         }
 
@@ -1856,14 +1965,8 @@
     $('mealRow').addEventListener('click', function (e) {
       var btn = e.target.closest('.radio');
       if (!btn) return;
-      mealFilter = btn.getAttribute('data-meal');
+      setMealFilter(btn.getAttribute('data-meal'));
       toLimit = 24;
-      var radios = this.querySelectorAll('.radio');
-      for (var i = 0; i < radios.length; i++) {
-        var on = radios[i] === btn;
-        radios[i].classList.toggle('on', on);
-        radios[i].setAttribute('aria-checked', on ? 'true' : 'false');
-      }
       renderDaily();
     });
 
