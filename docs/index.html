@@ -131,6 +131,10 @@
     }
     .datestrip::-webkit-scrollbar { display: none; }
 
+    .datestrip[hidden] { display: none; }
+    .subbar[hidden] { display: none; }
+    .mealrow[hidden] { display: none; }
+
     .dtab {
       flex: 1 0 auto;
       min-width: 46px;
@@ -498,12 +502,6 @@
     .item-row .nm.main { font-weight: 700; }
     .item-row .stars { padding: 0; flex: 0 0 auto; }
     .item-row .star { width: 24px; height: 28px; font-size: 16px; }
-    .item-head {
-      padding: 12px 0 6px;
-      font-size: 11.5px;
-      color: var(--muted);
-      border-bottom: 1px solid #f4f4f4;
-    }
 
     .more-wrap { padding: 14px 12px 4px; }
     .more-btn {
@@ -1467,7 +1465,11 @@
       currentTab = tab;
       var tabs = document.querySelectorAll('.tabbar .tab');
       for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-tab') === tab);
-      $('viewDaily').hidden = tab !== 'daily';
+      var isDaily = tab === 'daily';
+      $('dateStrip').hidden = !isDaily;
+      document.querySelector('.subbar').hidden = !isDaily;
+      $('mealRow').hidden = !isDaily;
+      $('viewDaily').hidden = !isDaily;
       $('viewMonth').hidden = tab !== 'month';
       $('viewPrefs').hidden = tab !== 'prefs';
       if (tab === 'daily') renderDaily();
@@ -1534,8 +1536,7 @@
 
     function itemListHtml(corner) {
       var items = corner.items || [corner.main];
-      var html = '<div class="item-head">' + esc(corner.corner) +
-        (corner.calorie > 0 ? ' · ' + corner.calorie.toLocaleString() + ' Kcal' : '') + '</div>';
+      var html = '';
       for (var i = 0; i < items.length; i++) {
         html += '<div class="item-row"><span class="nm ' + (i === 0 ? 'main' : '') + '">' +
           esc(items[i]) + '</span>' + starsHtml(items[i], getRate(items[i])) + '</div>';
