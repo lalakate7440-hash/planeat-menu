@@ -6,10 +6,10 @@
 | 무엇 | 주소 |
 | --- | --- |
 | 웹앱 (PWA) | https://lalakate7440-hash.github.io/planeat-menu/ |
-| 안드로이드 APK (최신) | https://github.com/lalakate7440-hash/planeat-menu/releases/latest/download/today-meal.apk |
+| 안드로이드 APK (최신) | https://github.com/lalakate7440-hash/planeat-menu/releases/latest/download/PlanEAT-Menu.apk |
 | APK 빌드 기록 (Actions) | https://github.com/lalakate7440-hash/planeat-menu/actions/workflows/build-apk.yml |
 
-예전에 공유된 `.../latest/download/PlanEAT-Menu.apk` 링크도 같은 빌드를 내려받습니다.
+APK 파일 이름(`PlanEAT-Menu.apk`)은 예전에 공유된 다운로드 링크를 그대로 쓰기 위해 남겨 둡니다. 앱 안에서 보이는 이름·아이콘은 `오늘의 식단` 입니다.
 
 ## 쓰는 법
 
@@ -51,7 +51,7 @@ GitHub Actions(`update-menu.yml`)가 매주 월요일 07:30 KST 에 이 스크�
 ## APK 빌드
 
 `android/` 를 고쳐 `main` 에 올리면 Actions 가 `./gradlew assembleDebug` 로 빌드해
-`today-meal.apk`(호환용 `PlanEAT-Menu.apk` 사본 포함)를 Artifact 와 Release(`latest` 태그)에 함께 올립니다.
+`PlanEAT-Menu.apk` 를 Artifact 와 Release(`latest` 태그)에 함께 올립니다(파일명은 링크 호환용).
 
 ```bash
 cd android && ./gradlew assembleDebug   # 산출물: app/build/outputs/apk/debug/app-debug.apk
