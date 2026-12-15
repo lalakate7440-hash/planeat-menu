@@ -296,6 +296,47 @@
     .rec-box .ic { flex: 0 0 auto; font-size: 14px; line-height: 1.3; }
     .rec-box b { font-weight: 700; }
 
+    /* ★5 최애 추천 띠 */
+    .rec-box.top5 {
+      display: block;
+      background: linear-gradient(180deg, #fff8e8, #fff2d4);
+      border-color: #f3cd82;
+      color: #8a5200;
+    }
+    .rec-box.top5 .rec-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .rec-box.top5 .rec-head b { font-weight: 800; letter-spacing: -0.2px; color: #7a4300; }
+    .rec-jumps {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding-left: 22px;
+    }
+    .rec-jump {
+      max-width: 100%;
+      border: 1px solid #eec272;
+      border-radius: 999px;
+      background: #fff;
+      color: #7a4b00;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: -0.2px;
+      padding: 6px 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rec-jump:active { background: #fdf0d6; }
+    .rec-jump b { color: #a86300; font-weight: 800; }
+    .rec-more { font-size: 11.5px; color: #a3773a; }
+
     /* ---------- 메뉴 카드 ---------- */
     .grid {
       display: grid;
@@ -313,7 +354,14 @@
       overflow: hidden;
       position: relative;
     }
+    .card.hero5 { border-color: #f2c264; box-shadow: 0 1px 10px rgba(245, 158, 11, 0.14); }
     .card.picked { border-color: var(--blue); background: var(--blue-soft); }
+    .card.flash { animation: cardFlash 1.3s ease; }
+    @keyframes cardFlash {
+      0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+      22% { box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.6); }
+      100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+    }
 
     .card-head {
       padding: 9px 22px 8px;
@@ -373,6 +421,12 @@
       border-radius: 999px;
       box-shadow: 0 1px 4px rgba(26, 154, 82, 0.35);
       z-index: 2;
+    }
+    .rec-tag.top5 {
+      background: linear-gradient(180deg, #ffb734, #f59e0b);
+      color: #fff;
+      box-shadow: 0 1px 5px rgba(245, 158, 11, 0.5);
+      padding: 3px 8px;
     }
 
     .card-main {
@@ -1020,6 +1074,9 @@
     var sheetTimer = null;
     var pendingStor = '';
     var toastTimer = null;
+    var orderKey = '';
+    var orderDine = [];
+    var orderTo = [];
 
     /* ---------- 작은 도우미 ---------- */
     function $(id) { return document.getElementById(id); }
@@ -1127,9 +1184,11 @@
       var low = [];
       var sum = 0;
       var cnt = 0;
+      var max = 0;
       var items = corner.items || [corner.main];
       for (var i = 0; i < items.length; i++) {
         var r = getRate(items[i]);
+        if (r > max) max = r;
         if (r > 0) {
           sum += r;
           cnt++;
@@ -1141,8 +1200,22 @@
       var score = 0;
       for (var k = 0; k < high.length; k++) score += high[k].r - 3;
       score -= low.length;
-      return { high: high, low: low, avg: avg, cnt: cnt, score: score };
+      return { high: high, low: low, avg: avg, cnt: cnt, score: score, max: max };
     }
+
+    /* 부가메뉴까지 포함한 코너의 최고 별점 */
+    function cornerMaxRate(corner) {
+      var items = corner.items || [corner.main];
+      var max = 0;
+      for (var i = 0; i < items.length; i++) {
+        var r = getRate(items[i]);
+        if (r > max) max = r;
+      }
+      return max;
+    }
+
+    /* ★5 → ★4 → 나머지(원래 순서) 정렬용 등급 */
+    function rateTier(r) { return r >= 5 ? 2 : (r >= 4 ? 1 : 0); }
 
     function dayHasRec(storId, dateStr) {
       var s = PLANEAT_DATA[storId];
@@ -1234,19 +1307,94 @@
         parts.join(' · ') + '</div></div>';
     }
 
-    function dineCardHtml(s, corner, pickDesc) {
+    function top5BoxHtml(list) {
+      var jumps = '';
+      for (var i = 0; i < list.length && i < 6; i++) {
+        var it = list[i];
+        jumps += '<button class="rec-jump" data-act="rec-jump" data-target="' + esc(it.target) + '">' +
+          it.kind + (it.sub ? ' · ' + esc(it.sub) : '') + ' <b>' + esc(it.name) + '</b></button>';
+      }
+      if (list.length > 6) jumps += '<span class="rec-more">외 ' + (list.length - 6) + '개</span>';
+      return '<div class="rec-box top5">' +
+        '<div class="rec-head"><span class="ic">⭐</span><b>5점 최애 메뉴가 오늘 또 떴어요!</b></div>' +
+        '<div class="rec-jumps">' + jumps + '</div></div>';
+    }
+
+    /* ★5 → ★4 → 나머지(기존 순서) 로 정렬한 배열을 돌려줍니다.
+       별점을 막 눌렀을 때 카드가 눈앞에서 휙 날아가지 않도록,
+       같은 화면(식당·날짜·식사 구분)을 보는 동안에는 순서를 그대로 유지합니다.
+       다시 열거나 날짜·식당·필터를 바꾸면 새 순서로 맨 앞에 올라옵니다. */
+    function sameItems(a, b) {
+      if (a.length !== b.length) return false;
+      for (var i = 0; i < a.length; i++) if (b.indexOf(a[i]) === -1) return false;
+      return true;
+    }
+
+    function sortDineCorners(list) {
+      var arr = [];
+      for (var i = 0; i < list.length; i++) arr.push({ c: list[i], i: i, m: cornerMaxRate(list[i]) });
+      arr.sort(function (a, b) { return rateTier(b.m) - rateTier(a.m) || a.i - b.i; });
+      var out = [];
+      for (var j = 0; j < arr.length; j++) out.push(arr[j].c);
+      return out;
+    }
+
+    function sortTakeoutItems(list) {
+      var arr = [];
+      for (var i = 0; i < list.length; i++) arr.push({ t: list[i], i: i, r: getRate(list[i].name) });
+      arr.sort(function (a, b) { return rateTier(b.r) - rateTier(a.r) || a.i - b.i; });
+      var out = [];
+      for (var j = 0; j < arr.length; j++) out.push(arr[j].t);
+      return out;
+    }
+
+    function orderedLists(dineCorners, takeoutItems) {
+      var key = currentStorId + '|' + selectedDate + '|' + mealFilter;
+      if (orderKey !== key || !sameItems(orderDine, dineCorners) || !sameItems(orderTo, takeoutItems)) {
+        orderKey = key;
+        orderDine = sortDineCorners(dineCorners);
+        orderTo = sortTakeoutItems(takeoutItems);
+      }
+      return { dine: orderDine, to: orderTo };
+    }
+
+    function jumpToCard(target) {
+      var el = target ? document.getElementById(target) : null;
+      if (!el && target && target.indexOf('card-t-') === 0) {
+        var s = PLANEAT_DATA[currentStorId];
+        var day = s && s.dates ? s.dates[selectedDate] : null;
+        var all = (day && day.takeout) || [];
+        if (all.length > toLimit) {
+          toLimit = all.length;
+          renderDaily();
+          el = document.getElementById(target);
+        }
+      }
+      if (!el) return;
+      if (el.scrollIntoView) {
+        try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) { el.scrollIntoView(); }
+      }
+      el.classList.remove('flash');
+      void el.offsetWidth;
+      el.classList.add('flash');
+      setTimeout(function () { el.classList.remove('flash'); }, 1400);
+    }
+
+    function dineCardHtml(s, corner, pickDesc, cardId) {
       var stats = scoreCorner(corner);
       var thisPickId = s.name + ' · ' + corner.corner + ' (' + corner.main + ')';
       var isPicked = pickDesc === thisPickId;
-      var isRec = stats.high.length > 0 && stats.score >= 1;
+      var isTop = stats.max >= 5;
+      var isRec = !isTop && stats.high.length > 0 && stats.score >= 1;
       var key = corner.corner + '|' + corner.main;
       var mainRate = getRate(corner.main);
       var subs = (corner.items || []).slice(1);
 
       var cls = 'card';
+      if (isTop) cls += ' hero5';
       if (isPicked) cls += ' picked';
 
-      var html = '<article class="' + cls + '">';
+      var html = '<article class="' + cls + '" id="' + esc(cardId || '') + '">';
       html += '<div class="card-head">' + esc(corner.corner) + '</div>';
       html += '<div class="card-thumb">';
       if (corner.img) {
@@ -1256,7 +1404,8 @@
       } else {
         html += '<span class="noimg" aria-hidden="true">🍽</span>';
       }
-      if (isRec) html += '<span class="rec-tag">★ 추천</span>';
+      if (isTop) html += '<span class="rec-tag top5">★5 최애</span>';
+      else if (isRec) html += '<span class="rec-tag">★ 추천</span>';
       html += '</div>';
       html += '<div class="card-main">' + esc(corner.main) + '</div>';
       html += '<div class="card-chips"><span class="chip">일반식</span>' +
@@ -1276,15 +1425,17 @@
       return html;
     }
 
-    function takeoutCardHtml(s, to, pickDesc) {
+    function takeoutCardHtml(s, to, pickDesc, cardId) {
       var r = getRate(to.name);
       var thisPickId = s.name + ' · 테카 (' + to.name + ')';
       var isPicked = pickDesc === thisPickId;
-      var isRec = r >= 4;
+      var isTop = r >= 5;
+      var isRec = !isTop && r >= 4;
       var cls = 'card';
+      if (isTop) cls += ' hero5';
       if (isPicked) cls += ' picked';
 
-      var html = '<article class="' + cls + '">';
+      var html = '<article class="' + cls + '" id="' + esc(cardId || '') + '">';
       html += '<div class="card-head">테이크아웃</div>';
       html += '<div class="card-thumb">';
       html += '<span class="noimg" aria-hidden="true">🥡</span>';
@@ -1292,7 +1443,8 @@
         html += '<img src="' + esc(to.img) + '" alt="' + esc(to.name) + '" loading="lazy" decoding="async" ' +
           'referrerpolicy="no-referrer" onerror="this.style.display=\'none\'" />';
       }
-      if (isRec) html += '<span class="rec-tag">★ 추천</span>';
+      if (isTop) html += '<span class="rec-tag top5">★5 최애</span>';
+      else if (isRec) html += '<span class="rec-tag">★ 추천</span>';
       html += '</div>';
       html += '<div class="card-main">' + esc(to.name) + '</div>';
       if (to.sub_note) html += '<div class="card-note">' + esc(to.sub_note) + '</div>';
@@ -1315,23 +1467,43 @@
       var pickDesc = getPick(selectedDate);
 
       var recDine = [];
-      for (var i = 0; i < dineCorners.length; i++) {
-        var st = scoreCorner(dineCorners[i]);
-        if (st.high.length > 0) recDine.push({ name: dineCorners[i].main, score: st.score });
+      var recTo = [];
+      var top5 = [];
+
+      var ordered = orderedLists(dineCorners, takeoutItems);
+      var dineList = ordered.dine;
+      var toList = ordered.to;
+
+      if (mealFilter !== 'takeout') {
+        for (var i = 0; i < dineList.length; i++) {
+          var st = scoreCorner(dineList[i]);
+          if (st.max >= 5) {
+            var items = dineList[i].items || [dineList[i].main];
+            for (var m = 0; m < items.length; m++) {
+              if (getRate(items[m]) === 5) {
+                top5.push({ kind: '일반식', sub: dineList[i].corner, name: items[m], target: 'card-d-' + i });
+              }
+            }
+          } else if (st.high.length > 0) {
+            recDine.push({ name: dineList[i].main, score: st.score });
+          }
+        }
+      } 
+
+      if (mealFilter !== 'dine') {
+        for (var j = 0; j < toList.length; j++) {
+          var rr = getRate(toList[j].name);
+          if (rr >= 5) {
+            top5.push({ kind: '테이크아웃', sub: '', name: toList[j].name, target: 'card-t-' + j });
+          } else if (rr >= 4) {
+            recTo.push({ name: toList[j].name, r: rr });
+          }
+        }
       }
       recDine.sort(function (a, b) { return b.score - a.score; });
-
-      var recTo = [];
-      for (var j = 0; j < takeoutItems.length; j++) {
-        var rr = getRate(takeoutItems[j].name);
-        if (rr >= 4) recTo.push({ name: takeoutItems[j].name, r: rr });
-      }
       recTo.sort(function (a, b) { return b.r - a.r; });
 
-      $('recBox').innerHTML = recBoxHtml(
-        mealFilter === 'takeout' ? [] : recDine,
-        mealFilter === 'dine' ? [] : recTo
-      );
+      $('recBox').innerHTML = top5.length ? top5BoxHtml(top5) : recBoxHtml(recDine, recTo);
 
       var container = $('dailyContent');
 
@@ -1347,8 +1519,8 @@
         if (dineCorners.length) {
           html += '<div class="section-title">일반식 <span class="count">' + dineCorners.length + '개 코너</span></div>';
           html += '<div class="grid">';
-          for (var k = 0; k < dineCorners.length; k++) {
-            html += dineCardHtml(s, dineCorners[k], pickDesc);
+          for (var k = 0; k < dineList.length; k++) {
+            html += dineCardHtml(s, dineList[k], pickDesc, 'card-d-' + k);
           }
           html += '</div>';
         } else if (mealFilter === 'dine') {
@@ -1360,9 +1532,9 @@
         if (takeoutItems.length) {
           html += '<div class="section-title">테이크아웃 <span class="count">' + takeoutItems.length + '종 · 낱개로 별점을 매길 수 있어요</span></div>';
           html += '<div class="grid">';
-          var shown = takeoutItems.slice(0, toLimit);
+          var shown = toList.slice(0, toLimit);
           for (var t = 0; t < shown.length; t++) {
-            html += takeoutCardHtml(s, shown[t], pickDesc);
+            html += takeoutCardHtml(s, shown[t], pickDesc, 'card-t-' + t);
           }
           html += '</div>';
           if (takeoutItems.length > shown.length) {
@@ -1472,7 +1644,10 @@
       $('viewDaily').hidden = !isDaily;
       $('viewMonth').hidden = tab !== 'month';
       $('viewPrefs').hidden = tab !== 'prefs';
-      if (tab === 'daily') renderDaily();
+      if (tab === 'daily') {
+        orderKey = '';
+        renderDaily();
+      }
       if (tab === 'month') renderMonth();
       if (tab === 'prefs') renderPrefs();
       window.scrollTo(0, 0);
@@ -1606,7 +1781,13 @@
           var now = setRate(name, star);
           renderAll();
           if (sheetItem && sheetMode === 'item') $('sheetBody').innerHTML = itemListHtml(sheetItem);
-          toast(now ? '★' + now + ' 저장했어요 · ' + name : '별점을 지웠어요 · ' + name);
+          toast(now === 5 ? '⭐ 5점 최애 저장! 다음에 열면 맨 앞에 올려둘게요' :
+            (now ? '★' + now + ' 저장했어요 · ' + name : '별점을 지웠어요 · ' + name));
+          return;
+        }
+
+        if (act === 'rec-jump') {
+          jumpToCard(actEl.getAttribute('data-target'));
           return;
         }
 
