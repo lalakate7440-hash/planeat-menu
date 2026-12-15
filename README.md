@@ -1,4 +1,4 @@
-# 🍱 PlanEAT 사내식당 메뉴 픽
+# 🍱 오늘의 식단 — 수원 사내식당 메뉴 픽
 
 수원 사내식당 10곳(R5 B1F · R5 B2F · R5 5F · R3 하모니 · R3 쿠디 · 패밀리홀 · 투게더홀 · R4 오아시스 · R4 레인보우 · R4 밀키웨이)의
 중식 식단과 테이크아웃 메뉴를 보고, 별점(★1~5)으로 오늘 먹을 메뉴와 이번 달 픽을 정하는 앱입니다.
@@ -6,8 +6,10 @@
 | 무엇 | 주소 |
 | --- | --- |
 | 웹앱 (PWA) | https://lalakate7440-hash.github.io/planeat-menu/ |
-| 안드로이드 APK (최신) | https://github.com/lalakate7440-hash/planeat-menu/releases/latest/download/PlanEAT-Menu.apk |
+| 안드로이드 APK (최신) | https://github.com/lalakate7440-hash/planeat-menu/releases/latest/download/today-meal.apk |
 | APK 빌드 기록 (Actions) | https://github.com/lalakate7440-hash/planeat-menu/actions/workflows/build-apk.yml |
+
+예전에 공유된 `.../latest/download/PlanEAT-Menu.apk` 링크도 같은 빌드를 내려받습니다.
 
 ## 쓰는 법
 
@@ -28,6 +30,7 @@ docs/                    GitHub Pages 로 배포되는 웹앱
   data.json              식단 데이터 (주 1회 자동 갱신)
   manifest.json, icon-*  PWA 매니페스트·아이콘 (홈 화면에 추가 → 독립 앱처럼 실행)
 scripts/update_menu.py   PlanEAT Choice 공개 API → docs/data.json 생성기
+scripts/make_icons.py    앱 아이콘(도시락) PNG 생성기 — docs/, android/ mipmap-*
 android/                 WebView 앱 (Kotlin 없이 Java, minSdk 24, targetSdk 34)
 .github/workflows/
   update-menu.yml        매주 월요일 07:30 KST 식단 자동 갱신 → 커밋
@@ -42,13 +45,13 @@ python3 scripts/update_menu.py --days 21  # 기간 지정
 ```
 
 `PlanEAT Choice`(`https://m.planeatchoice.net/v2/portal/dailyMenu`)의 수원 사업장 중식(`mealCd=2`)을 10개 식당에 대해 조회해
-`docs/data.json` 을 다시 씁니다. 사진은 `https://m.planeatchoice.net/images/{WELS|SHIN}/thumb/...` 절대 URL 로 들어갑니다.
+`docs/data.json` 을 다시 씁니다. 앱 화면에는 이 데이터의 출처를 맨 아래 작은 글씨로만 표시합니다. 사진은 `https://m.planeatchoice.net/images/{WELS|SHIN}/thumb/...` 절대 URL 로 들어갑니다.
 GitHub Actions(`update-menu.yml`)가 매주 월요일 07:30 KST 에 이 스크립트를 돌려 바뀐 내용을 자동 커밋합니다.
 
 ## APK 빌드
 
 `android/` 를 고쳐 `main` 에 올리면 Actions 가 `./gradlew assembleDebug` 로 빌드해
-`PlanEAT-Menu.apk` 를 Artifact 와 Release(`latest` 태그)에 함께 올립니다.
+`today-meal.apk`(호환용 `PlanEAT-Menu.apk` 사본 포함)를 Artifact 와 Release(`latest` 태그)에 함께 올립니다.
 
 ```bash
 cd android && ./gradlew assembleDebug   # 산출물: app/build/outputs/apk/debug/app-debug.apk

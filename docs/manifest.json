@@ -1,6 +1,6 @@
 {
-  "name": "PlanEAT 사내식당",
-  "short_name": "PlanEAT",
+  "name": "오늘의 식단 · 수원 사내식당",
+  "short_name": "오늘의 식단",
   "description": "수원 사내식당 10곳의 중식 식단과 테이크아웃 메뉴를 보고, 별점(★1~5)으로 내 픽을 정하는 앱",
   "lang": "ko",
   "dir": "ltr",
@@ -31,7 +31,7 @@
       "purpose": "any"
     },
     {
-      "src": "./icon-512.png",
+      "src": "./icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

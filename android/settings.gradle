@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PlanEAT"
+rootProject.name = "TodayMeal"
 include ':app'

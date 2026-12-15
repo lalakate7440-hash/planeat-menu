@@ -18,7 +18,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
 /**
- * PlanEAT 사내식당 메뉴 앱.
+ * 오늘의 식단 — 수원 사내식당 메뉴 앱.
  *
  * GitHub Pages 에 배포된 웹앱(https://lalakate7440-hash.github.io/planeat-menu/)을
  * 전체 화면 WebView 로 감싼 껍데기입니다. 별점·픽은 페이지의 localStorage 에
