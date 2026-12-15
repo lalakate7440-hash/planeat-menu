@@ -1338,7 +1338,7 @@
         var it = list[i];
         jumps += '<button class="rec-jump" data-act="rec-jump" data-stor="' + esc(it.stor) +
           '" data-meal="' + esc(it.meal) + '" data-corner="' + esc(it.corner) +
-          '" data-name="' + esc(it.name) + '">' +
+          '" data-name="' + esc(it.card) + '">' +
           '<b>' + esc(it.label) + '</b> · ' + (it.meal === 'takeout' ? '🥡 ' : '') + esc(it.name) + '</button>';
       }
       if (list.length > shown) {
@@ -1376,7 +1376,7 @@
             var k1 = id + '|' + normMenu(items[m]);
             if (seen[k1]) continue;
             seen[k1] = 1;
-            out.push({ stor: id, label: label, meal: 'dine', corner: dine[c].corner, name: items[m] });
+            out.push({ stor: id, label: label, meal: 'dine', corner: dine[c].corner, card: dine[c].main, name: items[m] });
           }
         }
         var to = day.takeout || [];
@@ -1385,7 +1385,7 @@
           var k2 = id + '|' + normMenu(to[t].name);
           if (seen[k2]) continue;
           seen[k2] = 1;
-          out.push({ stor: id, label: label, meal: 'takeout', corner: '__to', name: to[t].name });
+          out.push({ stor: id, label: label, meal: 'takeout', corner: '__to', card: to[t].name, name: to[t].name });
         }
       }
       top5Scan[dateStr] = out;
